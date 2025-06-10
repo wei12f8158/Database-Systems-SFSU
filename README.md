@@ -19,7 +19,7 @@ Please complete the following tasks by the end of the **first Friday of the seme
 
 | Student Full Name       | SFSU Email              |                              Database Topic                               |
 |:-----------------------:|:-----------------------:|:-------------------------------------------------------------------------:|
-| [Enter your full name]  | [Enter your SFSU email] |                          [Pick a database topic]                          |
+| Weiping Wu              | 924356430@sfsu.edu      |                          E-commerce Website Backend                       |
 
 ---
 
@@ -71,6 +71,6 @@ Here are the general policies for all milestone submissions (also detailed in th
 
 ---
 
-© 2024 [Your full name here]. All rights reserved.
+© 2025  Weiping Wu. All rights reserved.
 
 No part of this repository may be reproduced, distributed, or transmitted in any form or by any means—including photocopying, recording, or other electronic or mechanical methods—without prior written permission from the instructor or course staff.
