@@ -39,7 +39,11 @@
 
 class Column:
     def __init__(self, column_type, primary_key=False, nullable=True, unique=False, foreign_key=None, default=True, on_delete=None, on_update=None):
-        self.type = column_type
+        # Handle both class and instance types
+        if isinstance(column_type, type):
+            self.type = column_type()
+        else:
+            self.type = column_type
         self.primary_key = primary_key
         self.nullable = nullable
         self.unique = unique
@@ -48,26 +52,60 @@ class Column:
         self.on_delete = on_delete
         self.default = default
 
-    # TODO: Implement a method to return the SQL representation of the column (e.g., "VARCHAR(255) NOT NULL")
     def get_sql(self):
-        pass
+        # Build the SQL representation of the column
+        sql_parts = []
+        
+        # Add type
+        sql_parts.append(self.type.get_sql())
+        
+        # Add constraints
+        constraints = self.get_constraints()
+        if constraints:
+            sql_parts.append(constraints)
+            
+        return " ".join(sql_parts)
 
-    # TODO: Implement a method to validate if the column's type is valid (e.g., check against allowed types like INT, VARCHAR, etc.)
     def validate_type(self):
-        pass
+        # Check if the column type is valid
+        return hasattr(self.type, 'validate') and self.type.validate()
 
-    # TODO: Implement a method to check if the column is part of a primary key.
     def is_primary_key(self):
-        pass
+        return self.primary_key
 
-    # TODO: Implement a method to return a dictionary representation of the column (e.g., {"type": "VARCHAR", "nullable": True, ...})
     def to_dict(self):
-        pass
+        # Return column config as dictionary
+        return {
+            "type": self.type.get_sql(),
+            "primary_key": self.primary_key,
+            "nullable": self.nullable,
+            "unique": self.unique,
+            "foreign_key": self.foreign_key,
+            "default": self.default
+        }
 
-    # TODO: Implement a method to generate the column's constraints as a string (e.g., "NOT NULL", "UNIQUE", "REFERENCES TableName(column_name)")
     def get_constraints(self):
-        pass
+        # Build constraints string
+        constraints = []
+        
+        if self.primary_key:
+            constraints.append("PRIMARY KEY")
+        
+        if not self.nullable:
+            constraints.append("NOT NULL")
+            
+        if self.unique:
+            constraints.append("UNIQUE")
+            
+        if self.foreign_key:
+            fk_constraint = "REFERENCES " + str(self.foreign_key)
+            if self.on_delete:
+                fk_constraint += " ON DELETE " + str(self.on_delete)
+            if self.on_update:
+                fk_constraint += " ON UPDATE " + str(self.on_update)
+            constraints.append(fk_constraint)
+            
+        return " ".join(constraints)
 
-    # TODO: Implement a method to check if the column has a foreign key constraint.
     def is_foreign_key(self):
-        pass
+        return self.foreign_key is not None

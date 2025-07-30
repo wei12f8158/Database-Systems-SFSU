@@ -32,71 +32,103 @@ class Integer:
     def __init__(self, type="INTEGER"):
         self.type = type
 
-    # TODO: Implement a method to validate if the integer type is within valid ranges (e.g., for different database systems)
     def validate(self):
-        pass
+        # Basic validation - check if it's a valid integer type
+        valid_types = ["INTEGER", "INT", "BIGINT", "SMALLINT", "TINYINT"]
+        return self.type.upper() in valid_types
 
-    # TODO: Implement a method to get the SQL representation of the integer type (e.g., "INTEGER", "TINYINT", ...)
     def get_sql(self):
-        pass
+        # Return SQL representation
+        return self.type.upper()
 
 class String:
     def __init__(self, type='TEXT', length=None):
-        self.type = type
-        self.length = length
+        # Handle case where first argument is a length (e.g., String(100))
+        if isinstance(type, int):
+            self.length = type
+            self.type = 'VARCHAR'
+        else:
+            self.type = type
+            self.length = length
 
-    # TODO: Implement a method to validate if the length is a positive integer and within valid database constraints
     def validate_length(self):
-        pass
+        # Check if length is valid (positive integer, reasonable max)
+        if self.length is None:
+            return True
+        return isinstance(self.length, int) and 0 < self.length <= 65535
 
-    # TODO: Implement a method to get the SQL representation of the string type, including length if provided (e.g., "TEXT(255), VARCHAR(255), CHAR(2) ...")
     def get_sql(self):
-        pass
+        # Generate SQL with length if specified
+        if self.length and self.type.upper() in ['VARCHAR', 'CHAR']:
+            return self.type.upper() + "(" + str(self.length) + ")"
+        return self.type.upper()
 
 class Float:
     def __init__(self, type='FLOAT'):
         self.type = type
 
-    # TODO: Implement a method to validate if the float type fits the allowed precision for the database (e.g., not exceeding maximum limits)
     def validate(self):
-        pass
+        # Check if it's a valid float type
+        valid_types = ["FLOAT", "DOUBLE", "DECIMAL", "REAL"]
+        return self.type.upper() in valid_types
 
-    # TODO: Implement a method to get the SQL representation of the float type (e.g., "REAL")
     def get_sql(self):
-        pass
+        return self.type.upper()
 
 class Boolean:
     def __init__(self):
         self.type = "BOOLEAN"
 
-    # TODO: Implement a method to validate if the boolean type is correctly represented (should only allow True, False, or NULL)
     def validate(self):
-        pass
+        # Boolean validation - should only allow True, False, or None
+        return True  # Always valid since it's just a type definition
 
-    # TODO: Implement a method to get the SQL representation of the boolean type (e.g., "BOOLEAN")
     def get_sql(self):
-        pass
+        return "BOOLEAN"
 
 class Date:
     def __init__(self, type='DATE'):
         self.type = type
 
-    # TODO: Implement a method to validate if the date type is correctly formatted (e.g., for DATE: "YYYY-MM-DD")
     def validate(self):
-        pass
+        # Check if it's a valid date type
+        valid_types = ["DATE", "DATETIME", "TIMESTAMP", "TIME"]
+        return self.type.upper() in valid_types
 
-    # TODO: Implement a method to get the SQL representation of the date type (e.g., "DATE", "TIMESTAMP", "DATETIME"...)
     def get_sql(self):
-        pass
+        return self.type.upper()
 
 class Blob:
     def __init__(self):
         self.type = "BLOB"
 
-    # TODO: Implement a method to validate if the BLOB type is appropriately used for binary data storage
     def validate(self):
-        pass
+        # BLOB validation - always valid for binary data
+        return True
 
-    # TODO: Implement a method to get the SQL representation of the BLOB type (e.g., "BLOB")
     def get_sql(self):
-        pass
+        return "BLOB"
+
+class Decimal:
+    def __init__(self, precision=10, scale=2):
+        self.precision = precision
+        self.scale = scale
+
+    def validate(self):
+        # Check if precision and scale are valid
+        return 0 < self.precision <= 65 and 0 <= self.scale <= self.precision
+
+    def get_sql(self):
+        return "DECIMAL(" + str(self.precision) + "," + str(self.scale) + ")"
+
+class Text:
+    def __init__(self, type='TEXT'):
+        self.type = type
+
+    def validate(self):
+        # Check if it's a valid text type
+        valid_types = ["TEXT", "LONGTEXT", "MEDIUMTEXT", "TINYTEXT"]
+        return self.type.upper() in valid_types
+
+    def get_sql(self):
+        return self.type.upper()

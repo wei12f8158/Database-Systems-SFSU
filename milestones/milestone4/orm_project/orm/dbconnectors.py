@@ -35,8 +35,8 @@ class MySQL:
         connection = mysql.connector.connect(
             host="localhost",         # Host where the MySQL server is running
             user="root",              # Username for the database
-            password="password",      # Password for the user
-            database="your_database"  # Name of the database to connect to
+            password="Odmq115049",    # Password for the user
+            database="ecommerce_db"   # Name of the database to connect to
         )
         cursor = connection.cursor()
         return connection, cursor
