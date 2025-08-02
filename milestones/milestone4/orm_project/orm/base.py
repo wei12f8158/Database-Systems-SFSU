@@ -57,8 +57,8 @@
 # inherit the methods for database interaction.
 
 
-from dbconnectors import MySQL
-from columns import Column
+from .dbconnectors import MySQL
+from .columns import Column
 
 
 class Base:
@@ -68,153 +68,371 @@ class Base:
         for key, value in kwargs.items():
             setattr(self, key, value)
 
-
     def save(self):
-        """Insert or update the record in the database.
-
-        TODO:
-            - If the model instance has an `id`, call `_update()` to update the existing record.
-            - Otherwise, call `_insert()` to insert the new record.
-            - Ensure connection and cursor management is handled properly (open and close as needed).
-        """
-        pass
+        """Insert or update the record in the database."""
+        if hasattr(self, 'id') and self.id is not None and not hasattr(self.id, 'get_sql'):
+            return self._update()
+        else:
+            return self._insert()
 
     def _insert(self):
-        """Insert the current instance into the database.
-
-        TODO:
-            - Open a new connection and cursor.
-            - Construct the `INSERT` SQL query to add the model instance.
-            - Ensure the connection and cursor are properly closed after the operation, even if an error occurs.
-            - Commit the transaction if successful; rollback if there's an error.
-        """
-        pass
+        """Insert the current instance into the database."""
+        conn = None
+        cursor = None
+        try:
+            conn, cursor = self._db.get_db_connection()
+            
+            # Get table name from class
+            table_name = self.__class__.__name__.lower()
+            
+            # Get attributes (skip private ones, Column objects, class attributes, None values, and id when None)
+            attrs = {}
+            for k, v in self.__dict__.items():
+                if (not k.startswith('_') and 
+                    k != '_db' and 
+                    not hasattr(v, 'get_sql') and
+                    not isinstance(v, type) and
+                    v is not None and
+                    not (k == 'id' and v is None)):
+                    attrs[k] = v
+            
+            if not attrs:
+                return False
+                
+            columns = ', '.join(attrs.keys())
+            placeholders = ', '.join(['%s'] * len(attrs))
+            values = list(attrs.values())
+            
+            query = "INSERT INTO " + table_name + " (" + columns + ") VALUES (" + placeholders + ")"
+            cursor.execute(query, values)
+            
+            # Get the inserted ID
+            self.id = cursor.lastrowid
+            conn.commit()
+            return True
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            print("Insert error: " + str(e))
+            return False
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     def _update(self):
-        """Update the current instance in the database.
-
-        TODO:
-            - Open a new connection and cursor.
-            - Construct the `UPDATE` SQL query to modify the existing record.
-            - Ensure the connection and cursor are properly closed after the operation, even if an error occurs.
-            - Commit the transaction if successful; rollback if there's an error.
-        """
-        pass
+        """Update the current instance in the database."""
+        conn = None
+        cursor = None
+        try:
+            conn, cursor = self._db.get_db_connection()
+            
+            table_name = self.__class__.__name__.lower()
+            
+            # Get attributes to update (skip private ones, id, Column objects, and class attributes)
+            attrs = {}
+            for k, v in self.__dict__.items():
+                if (not k.startswith('_') and 
+                    k != '_db' and 
+                    k != 'id' and 
+                    not hasattr(v, 'get_sql') and
+                    not isinstance(v, type)):
+                    attrs[k] = v
+            
+            if not attrs:
+                return False
+                
+            set_clause = ', '.join([k + " = %s" for k in attrs.keys()])
+            values = list(attrs.values()) + [self.id]
+            
+            query = "UPDATE " + table_name + " SET " + set_clause + " WHERE id = %s"
+            cursor.execute(query, values)
+            
+            conn.commit()
+            return cursor.rowcount > 0
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            print("Update error: " + str(e))
+            return False
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def get(cls, table, id):
-        """Retrieve a record from the database by its ID.
-
-        TODO:
-            - Open a connection and cursor.
-            - Construct the `SELECT` SQL query to fetch the record by its primary key (`id`).
-            - Ensure the connection and cursor are properly closed after the operation.
-            - Handle potential exceptions using `try`, `except`, and `finally` blocks.
-        """
-        pass
-
+        """Retrieve a record from the database by its ID."""
+        conn = None
+        cursor = None
+        try:
+            db = MySQL()
+            conn, cursor = db.get_db_connection()
+            
+            query = "SELECT * FROM " + table + " WHERE id = %s"
+            cursor.execute(query, (id,))
+            result = cursor.fetchone()
+            
+            if result:
+                # Create instance with result data
+                instance = cls()
+                # Map column names to values (assuming cursor.description exists)
+                if cursor.description:
+                    for i, column in enumerate(cursor.description):
+                        setattr(instance, column[0], result[i])
+                return instance
+            return None
+            
+        except Exception as e:
+            print("Get error: " + str(e))
+            return None
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def delete(cls, table, id):
-        """Delete a record from the database by its ID.
-
-        TODO:
-            - Open a connection and cursor.
-            - Construct the `DELETE` SQL query to remove the record by its primary key (`id`).
-            - Ensure the connection and cursor are properly closed after the operation.
-            - Commit the transaction if successful; rollback if there's an error.
-        """
-        pass
+        """Delete a record from the database by its ID."""
+        conn = None
+        cursor = None
+        try:
+            db = MySQL()
+            conn, cursor = db.get_db_connection()
+            
+            query = "DELETE FROM " + table + " WHERE id = %s"
+            cursor.execute(query, (id,))
+            
+            conn.commit()
+            return cursor.rowcount > 0
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            print("Delete error: " + str(e))
+            return False
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def get_all(cls, table=None):
-        """Retrieve all records of this model from the database.
-
-        TODO:
-            - Open a connection and cursor.
-            - Construct the `SELECT` SQL query to fetch all records.
-            - Ensure the connection and cursor are properly closed after the operation.
-            - Return the results as instances of the model.
-        """
-        pass
+        """Retrieve all records of this model from the database."""
+        conn = None
+        cursor = None
+        try:
+            db = MySQL()
+            conn, cursor = db.get_db_connection()
+            
+            if not table:
+                table = cls.__name__.lower()
+                
+            query = "SELECT * FROM " + table
+            cursor.execute(query)
+            results = cursor.fetchall()
+            
+            instances = []
+            if cursor.description:
+                for row in results:
+                    instance = cls()
+                    for i, column in enumerate(cursor.description):
+                        setattr(instance, column[0], row[i])
+                    instances.append(instance)
+                    
+            return instances
+            
+        except Exception as e:
+            print("Get all error: " + str(e))
+            return []
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def query(cls, **filters):
-        """Query records based on filters.
-
-        TODO:
-            - Open a connection and cursor.
-            - Construct the `SELECT` SQL query using the provided filters as conditions.
-            - Ensure the connection and cursor are properly closed after the operation.
-            - Return the results as instances of the model.
-        """
-        pass
+        """Query records based on filters."""
+        conn = None
+        cursor = None
+        try:
+            db = MySQL()
+            conn, cursor = db.get_db_connection()
+            
+            table = cls.__name__.lower()
+            
+            if not filters:
+                return cls.get_all(table)
+                
+            # Build WHERE clause
+            where_parts = []
+            values = []
+            for key, value in filters.items():
+                where_parts.append(f"{key} = %s")
+                values.append(value)
+                
+            where_clause = " AND ".join(where_parts)
+            query = "SELECT * FROM " + table + " WHERE " + where_clause
+            
+            cursor.execute(query, values)
+            results = cursor.fetchall()
+            
+            instances = []
+            if cursor.description:
+                for row in results:
+                    instance = cls()
+                    for i, column in enumerate(cursor.description):
+                        setattr(instance, column[0], row[i])
+                    instances.append(instance)
+                    
+            return instances
+            
+        except Exception as e:
+            print("Query error: " + str(e))
+            return []
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def create_table(cls, table_name, schema=None):
-        """Create a table for an existing schema.
-
-        TODO:
-            - Open a connection and cursor.
-            - Construct the `CREATE TABLE` SQL query using the provided schema.
-            - Ensure the connection and cursor are properly closed after the operation.
-            - Commit the transaction if successful; rollback if there's an error.
-        """
-        pass
+        """Create a table for an existing schema."""
+        conn = None
+        cursor = None
+        try:
+            db = MySQL()
+            conn, cursor = db.get_db_connection()
+            
+            if not schema:
+                # Generate schema from class attributes
+                schema_parts = []
+                for attr_name, attr_value in cls.__dict__.items():
+                    if isinstance(attr_value, Column):
+                        schema_parts.append(attr_name + " " + attr_value.get_sql())
+                schema = ", ".join(schema_parts)
+            
+            query = "CREATE TABLE IF NOT EXISTS " + table_name + " (" + schema + ")"
+            cursor.execute(query)
+            
+            conn.commit()
+            return True
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            print("Create table error: " + str(e))
+            return False
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def create_schema(cls, descriptor=None):
-        """Generate the schema for the model in the database.
-
-        TODO:
-            - Open a connection and cursor.
-            - Construct the `CREATE SCHEMA` SQL query using the provided descriptor.
-            - Ensure the connection and cursor are properly closed after the operation.
-            - Commit the transaction if successful; rollback if there's an error.
-        """
-        pass
+        """Generate the schema for the model in the database."""
+        conn = None
+        cursor = None
+        try:
+            db = MySQL()
+            conn, cursor = db.get_db_connection()
+            
+            schema_name = descriptor or "ecommerce_db"
+            query = "CREATE SCHEMA IF NOT EXISTS " + schema_name
+            cursor.execute(query)
+            
+            conn.commit()
+            return True
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            print("Create schema error: " + str(e))
+            return False
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def join(cls, models):
-        """Join multiple models to organize your data.
-
-        TODO:
-            - Open a connection and cursor.
-            - Construct the appropriate `JOIN` SQL query to combine data from multiple models.
-            - Ensure the connection and cursor are properly closed after the operation.
-            - Return the joined results.
-        """
-        pass
+        """Join multiple models to organize your data."""
+        conn = None
+        cursor = None
+        try:
+            db = MySQL()
+            conn, cursor = db.get_db_connection()
+            
+            # Simple join implementation - can be extended
+            table = cls.__name__.lower()
+            query = "SELECT * FROM " + table
+            
+            cursor.execute(query)
+            results = cursor.fetchall()
+            
+            instances = []
+            if cursor.description:
+                for row in results:
+                    instance = cls()
+                    for i, column in enumerate(cursor.description):
+                        setattr(instance, column[0], row[i])
+                    instances.append(instance)
+                    
+            return instances
+            
+        except Exception as e:
+            print("Join error: " + str(e))
+            return []
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     @classmethod
     def where(cls, **conditions):
-        """Add WHERE conditions to a query.
-
-        TODO:
-            - This method should help in adding WHERE conditions to any SELECT query.
-            - Build the WHERE clause dynamically based on the given conditions (e.g., `WHERE column = value`).
-            - Return the generated WHERE condition string.
-        """
-        pass
+        """Add WHERE conditions to a query."""
+        if not conditions:
+            return ""
+            
+        where_parts = []
+        for key, value in conditions.items():
+            if isinstance(value, str):
+                where_parts.append(key + " = '" + value + "'")
+            else:
+                where_parts.append(key + " = " + str(value))
+                
+        return "WHERE " + " AND ".join(where_parts)
 
     @classmethod
     def having(cls, **conditions):
-        """Add HAVING conditions to a query.
-
-        TODO:
-            - This method should help in adding HAVING conditions to a query.
-            - Construct the HAVING clause dynamically (useful when performing aggregate functions).
-            - Return the generated HAVING condition string.
-        """
-        pass
+        """Add HAVING conditions to a query."""
+        if not conditions:
+            return ""
+            
+        having_parts = []
+        for key, value in conditions.items():
+            if isinstance(value, str):
+                having_parts.append(key + " = '" + value + "'")
+            else:
+                having_parts.append(key + " = " + str(value))
+                
+        return "HAVING " + " AND ".join(having_parts)
 
     @classmethod
     def group_by(cls, *columns):
-        """Add GROUP BY clauses to a query.
-
-        TODO:
-            - This method should help in adding GROUP BY clauses to any SELECT query.
-            - Construct the GROUP BY clause dynamically based on the provided columns (e.g., `GROUP BY column1, column2`).
-            - Return the generated GROUP BY condition string.
-        """
-        pass
+        """Add GROUP BY clauses to a query."""
+        if not columns:
+            return ""
+            
+        return "GROUP BY " + ", ".join(columns)

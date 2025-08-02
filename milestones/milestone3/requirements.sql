@@ -165,12 +165,12 @@ READS SQL DATA
 BEGIN
     DECLARE current_stock INT;
     DECLARE min_threshold INT;
-    
+
     SELECT stock_quantity, COALESCE(minimum_stock_threshold, 10)
     INTO current_stock, min_threshold
     FROM Product
     WHERE product_id = p_product_id;
-    
+
     RETURN current_stock <= min_threshold;
 END$$
 
@@ -316,11 +316,11 @@ BEGIN
     
     -- Increase price if high demand and low stock
     IF demand_count > 10 AND (current_stock / initial_stock) < 0.2 THEN
-        UPDATE Product 
+    UPDATE Product 
         SET price = price * 1.1
         WHERE product_id = NEW.product_id;
-        
-        INSERT INTO PriceHistory (product_id, old_price, new_price, change_date, reason)
+    
+    INSERT INTO PriceHistory (product_id, old_price, new_price, change_date, reason)
         VALUES (NEW.product_id, price * 0.909, price, NOW(), 'HIGH_DEMAND');
     END IF;
 END$$
@@ -373,7 +373,7 @@ BEGIN
         processed_date = NOW()
     WHERE return_id = p_return_id;
     
-    INSERT INTO Refund (return_id, amount, refund_method, refund_date, status)
+            INSERT INTO Refund (return_id, amount, refund_method, refund_date, status)
     VALUES (p_return_id, refund_amount, p_refund_method, NOW(), 'PROCESSED');
 END$$
 
@@ -576,8 +576,8 @@ BEGIN
     
     IF payment_status = 'completed' THEN
         UPDATE `Order` SET status = 'processing' WHERE order_id = p_order_id;
-    END IF;
-    
+        END IF;
+        
     -- Log the transaction
     INSERT INTO PaymentLog (payment_id, action, status, log_date, details)
     VALUES (p_payment_id, 'PAYMENT_PROCESSED', payment_status, NOW(), CONCAT('Amount: $', p_amount));
@@ -671,11 +671,11 @@ SELECT
         WHEN COUNT(DISTINCT customer_id) > 0 THEN SUM(total_amount) / COUNT(DISTINCT customer_id)
         ELSE 0 
     END AS revenue_per_customer
-FROM `Order`
+    FROM `Order`
 WHERE status IN ('completed', 'delivered')
 GROUP BY month
 ORDER BY month DESC;
-
+    
 -- Product performance ranking with revenue analysis
 CREATE VIEW ProductPerformanceRanking AS
 SELECT
@@ -698,7 +698,7 @@ LEFT JOIN `Order` o ON oi.order_id = o.order_id AND o.status IN ('completed', 'd
 LEFT JOIN Review r ON p.product_id = r.product_id
 GROUP BY p.product_id, p.name, p.price
 ORDER BY total_revenue DESC;
-
+    
 -- Customer churn prediction (simplified)
 CREATE TABLE IF NOT EXISTS CustomerChurnRisk (
     customer_id INT PRIMARY KEY,
@@ -738,7 +738,7 @@ BEGIN
         calculated_date = NOW();
 END$$
 DELIMITER ;
-
+    
 -- Email notification system for order status changes
 CREATE TABLE IF NOT EXISTS EmailNotifications (
     notification_id INT AUTO_INCREMENT PRIMARY KEY,

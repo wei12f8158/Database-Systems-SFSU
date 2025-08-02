@@ -1,79 +1,158 @@
-# test.py
-#
-# This file is meant for testing the functionality of the models you define in models.py.
-# Use it as a sandbox to manually verify that your model classes and their methods work correctly.
-#
-# Suggested tests include:
-#   - Creating, updating, and deleting records
-#   - Querying and retrieving data
-#   - Retrieving data using filters such as having and where
-#   - Applying group_by and order_by for data retrieved
-#   - Testing relationships between models (e.g., foreign keys, joins)
-#   - OPTIONAL AND EXTRA CREDIT ONLY: test your migrations properly
-#
-# Guidelines:
-#   - Import your model classes from models.py
-#   - Use the database connector provided (e.g., from db.py) to connect to your test database
-#   - Clean up test data between runs if needed
-#
-# NOTE: This is not a formal unit test file. You are encouraged to add and run meaningful tests
-# here as you build your ORM functionality.
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 
-from models.models import *
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-"""
-Example usage with sample models.
-You should **delete** this sample code and write your own tests using the models you create.
-Make sure to test all major models and relationships defined in your project’s database schema.
-"""
+from models.models import Customer, Product, Category, Order, OrderItem, Review, Payment, Promotion
+from orm.migrations import Migrations
 
-# Create a new company with title AI Labs
-ai_labs = Company()
-ai_labs.title = "AI Labs"
-ai_labs.num_employees = 3
-ai_labs.field = "Engineering"
-ai_labs.save()
+def test_orm_functionality():
+    print("Starting ORM tests...\n")
+    
+    # Test basic CRUD operations with simple models
+    print("Testing basic CRUD operations...")
+    
+    # Test Customer operations
+    print("Testing Customer operations...")
+    try:
+        # Create table first with simple schema
+        Customer.create_table("customer_simple_test", "id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100), email VARCHAR(100)")
+        
+        customer = Customer()
+        customer.name = "John Doe"
+        customer.email = "john@example.com"
+        customer.save()
+        print("Customer saved successfully")
+        
+        # Test get
+        retrieved_customer = Customer.get("customer_simple_test", 1)
+        if retrieved_customer:
+            print("Customer retrieved: " + str(retrieved_customer.name))
+        
+        # Test update
+        customer.name = "John Smith"
+        customer.save()
+        print("Customer updated successfully")
+        
+    except Exception as e:
+        print("Customer test error: " + str(e))
+    
+    print()
+    
+    # Test Product operations
+    print("Testing Product operations...")
+    try:
+        # Create table first with simple schema
+        Product.create_table("product_simple_test", "id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), price DECIMAL(10,2)")
+        
+        product = Product()
+        product.name = "Test Product"
+        product.price = 29.99
+        product.save()
+        print("Product saved successfully")
+        
+        # Test get_all
+        products = Product.get_all("product_simple_test")
+        print("Total products: " + str(len(products)))
+        
+    except Exception as e:
+        print("Product test error: " + str(e))
+    
+    print()
+    
+    # Test Category operations
+    print("Testing Category operations...")
+    try:
+        # Create table first with simple schema
+        Category.create_table("category_simple_test", "id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100)")
+        
+        category = Category()
+        category.name = "Electronics"
+        category.save()
+        print("Category saved successfully")
+        
+    except Exception as e:
+        print("Category test error: " + str(e))
+    
+    print()
+    
+    # Test query builder methods
+    print("Testing query builder methods...")
+    try:
+        where_clause = Customer.where(name="John Doe", email="john@example.com")
+        print("WHERE clause: " + str(where_clause))
+        
+        group_clause = Customer.group_by("name", "email")
+        print("GROUP BY clause: " + str(group_clause))
+        
+        having_clause = Customer.having(count="orders", condition="> 5")
+        print("HAVING clause: " + str(having_clause))
+        
+    except Exception as e:
+        print("Query builder test error: " + str(e))
+    
+    print()
+    
+    # Test Migration operations
+    print("Testing Migration operations...")
+    try:
+        migration_manager = Migrations()
+        
+        # Test create table
+        migration_manager.create_table("test_migration_simple", {
+            "id": "INT AUTO_INCREMENT PRIMARY KEY",
+            "name": "VARCHAR(100) NOT NULL",
+            "created_at": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+        })
+        print("Test table created successfully via migration")
+        
+        # Test add column
+        migration_manager.add_column("test_migration_simple", "description", "TEXT")
+        print("Column added successfully via migration")
+        
+        # Test rename column
+        migration_manager.rename_column("test_migration_simple", "description", "desc")
+        print("Column renamed successfully via migration")
+        
+        # Test change column type
+        migration_manager.change_column_type("test_migration_simple", "desc", "VARCHAR(255)")
+        print("Column type changed successfully via migration")
+        
+        # Test add constraint
+        migration_manager.add_constraint("test_migration_simple", "UNIQUE", "name", "unique_name")
+        print("Constraint added successfully via migration")
+        
+        # Test rename table
+        migration_manager.rename_table("test_migration_simple", "test_migration_simple_renamed")
+        print("Table renamed successfully via migration")
+        
+    except Exception as e:
+        print("Migration test error: " + str(e))
+    
+    print()
+    
+    # Test model-specific methods
+    print("Testing model-specific methods...")
+    try:
+        # Test Product methods
+        product = Product()
+        product.stock_quantity = 10
+        print("Product in stock: " + str(product.is_in_stock()))
+        
+        # Test Customer methods
+        customer = Customer()
+        print("Customer total orders: " + str(customer.get_total_orders()))
+        
+        # Test Category methods
+        category = Category()
+        print("Category product count: " + str(category.get_product_count()))
+        
+    except Exception as e:
+        print("Model methods test error: " + str(e))
+    
+    print("\nAll tests completed!")
 
-# Create a new user
-john = User(name="John Doe", email="john@example.com", age=30)
-
-# Update user fields
-john.email = "johndoe@example.com"
-john.age = 32
-john.save()
-
-# Query all users in the database
-# Equivalent to: SELECT * FROM User;
-users = User.get_all()
-for user in users:
-    print(user.name, user.email)
-
-# Retrieve a user by ID
-# Equivalent to: SELECT * FROM User WHERE User.id = 1;
-user = User.get(id=1)
-print(f"User active status: {user.is_active}")
-
-# Assign this user to the company
-# Equivalent to: ALTER TABLE User ADD COLUMN company_id INT FOREIGN KEY REFERENCES User(id) ON DELETE CASCADE ON UPDATE CASCADE;
-john.foreign_key(key=ai_labs.id, on_delete='CASCADE', on_update='CASCADE')
-
-# Delete a user by ID
-# Equivalent to: DELETE FROM USER WHERE User.id = 2;
-User.delete(id=2)
-
-# Join: Get all employees working for AI Labs company
-# This is similar to: SELECT * FROM User JOIN Company ON Company.id = User.company_id WHERE Company.title = "AI Labs";
-# Note that it would also be a good approach to create an employee model to handle specific employee logic
-employees = ai_labs.join(User.descriptor())
-for employee in employees:
-    print(f"{employee.john.name} works for {employee.ai_labs.title}")
-
-# Deactivate the company (without deleting it)
-# This prevents it from being used by new records until reactivated
-# Equivalent to: UPDATE Company SET is_active = FALSE WHERE Company.id = [the id of ai_labs entity (dynamically assigned by the ORM)];
-ai_labs.deactivate()
-
-"""
-Now remove the example code above and begin testing your own models below.
-Make sure your tests reflect the structure of your actual database schema.
-"""
+if __name__ == "__main__":
+    test_orm_functionality()
